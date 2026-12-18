@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downtown Jeddah in 3D | جدة البلد</title>
+<meta name="description" content="An interactive 3D map of the buildings still standing in downtown Jeddah and Al-Balad in late 2026, with the land cleared since 2020, street and landmark names in English and Arabic, and Esri satellite imagery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#0d1117;--panel:rgba(16,21,29,.86);--line:rgba(255,255,255,.12);--ink:#f2ede4;--mute:#a7a49c;
+  --coral:#ff6b4a;--gold:#f5c26b;--sea:#5aa9c9;--r:14px;
+  font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:var(--ink);
+}
+body.light{--panel:rgba(255,255,255,.9);--line:rgba(0,0,0,.12);--ink:#1b1d21;--mute:#5d6068}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--night);overflow:hidden}
+body{color:var(--ink)}
+body.light{background:#e9e7e2}
+#map{position:absolute;inset:0}
+.card{position:absolute;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* title block */
+#title{top:18px;left:18px;width:min(420px,calc(100% - 36px));padding:20px 22px 18px}
+#title .kick{font:500 12px/1 "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+#title h1{margin:10px 0 2px;font-size:clamp(28px,3.4vw,40px);line-height:1.02;font-weight:700;letter-spacing:-.01em}
+#title .ar{font-size:clamp(20px,2.4vw,26px);font-weight:600;color:var(--mute);margin:2px 0 12px}
+#title p{margin:0 0 14px;font-size:15px;line-height:1.5;color:var(--mute)}
+#title p b{color:var(--ink);font-weight:600}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.figs b{display:block;font-size:24px;font-weight:700;line-height:1.1}
+.figs span{font-size:12px;color:var(--mute);line-height:1.3;display:block}
+.figs .c b{color:var(--coral)}
+body.light #title .kick{color:#9a5b00}body.light #about{color:#9a5b00}
+#about{margin-top:12px;background:none;border:0;padding:0;color:var(--gold);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+
+/* views */
+#views{left:18px;bottom:104px;display:flex;gap:6px;padding:6px;flex-wrap:wrap;max-width:calc(100% - 36px)}
+#views button{border:0;background:transparent;padding:9px 13px;border-radius:9px;font-size:14px;font-weight:500;color:var(--ink);min-height:40px}
+#views button:hover{background:var(--line)}
+#views button.on{background:var(--gold);color:#1a1408}
+
+/* legend + scale + north */
+#legend{left:18px;bottom:18px;padding:10px 14px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#ramp{display:flex;align-items:flex-end;gap:2px}
+#ramp i{width:16px;border-radius:2px 2px 0 0;display:block}
+#legend .lab{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;margin-top:3px}
+#legend .t{font-size:12px;color:var(--mute);margin-bottom:5px}
+#gonekey{display:none;align-items:center;gap:7px;font-size:12px;color:var(--mute)}
+#gonekey i{width:14px;height:14px;border-radius:3px;background:rgba(255,107,74,.55);border:1px solid var(--coral)}
+#scale{font:500 11px "IBM Plex Mono",monospace;color:var(--mute)}
+#scale div{height:5px;border:1.5px solid var(--ink);border-top:0;margin-top:3px}
+#north{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;display:grid;place-items:center;padding:0}
+#north svg{transition:transform .2s}
+
+/* controls */
+#ctl{top:18px;right:18px;width:250px;padding:14px 16px}
+#ctl h2{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.tg:last-of-type{border-bottom:0}
+.sw{appearance:none;width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;flex:none;cursor:pointer;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.sw:checked{background:var(--coral)}.sw:checked::after{left:19px}
+#ctl select{width:100%;margin-top:4px;min-height:38px;border-radius:9px;border:1px solid var(--line);background:transparent;padding:0 8px;font-size:15px}
+#ctl select option{color:#111}
+#ctl label.r{display:block;font-size:13px;color:var(--mute);margin-top:10px}
+#ctl input[type=range]{width:100%;accent-color:var(--coral)}
+#ctlbtn{display:none}
+
+/* base switcher */
+#bases{right:18px;bottom:18px;display:flex;gap:8px;padding:8px}
+#bases button{width:72px;padding:0;border:2px solid transparent;border-radius:10px;background:none;overflow:hidden;position:relative;height:72px}
+#bases button img{width:100%;height:100%;object-fit:cover;display:block}
+#bases button span{position:absolute;left:0;right:0;bottom:0;font-size:11px;font-weight:600;padding:3px 0;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.8));text-align:center}
+#bases button.on{border-color:var(--gold)}
+
+/* info */
+#info{top:18px;right:286px;width:300px;padding:16px 18px;display:none;max-height:calc(100% - 140px);overflow:auto}
+#info h3{margin:0 28px 2px 0;font-size:20px;line-height:1.15}
+#info .sub{color:var(--mute);font-size:14px;margin-bottom:10px}
+#info .big{display:flex;gap:18px;margin:6px 0 12px}
+#info .big b{font-size:30px;font-weight:700;display:block;line-height:1}
+#info .big span{font-size:12px;color:var(--mute)}
+#info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin:0 0 12px}
+#info dt{color:var(--mute)}#info dd{margin:0;text-align:right}
+#info .links{display:flex;gap:6px;flex-wrap:wrap}
+#info .links a{font-size:13px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+#info .links a:hover{border-color:var(--gold)}
+#infox{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;font-size:22px;color:var(--mute)}
+
+/* labels */
+#labels{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.sl,.pl{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;display:none}
+.sl{font-size:12px;font-weight:500;text-align:center;line-height:1.15;color:#e9e4da;text-shadow:0 0 3px #000,0 0 7px #000}
+.sl small{display:block;font-size:.85em;font-weight:400;opacity:.9}
+.sl.r0,.sl.r1{font-size:13px;color:var(--gold)}
+.pl{pointer-events:auto;cursor:pointer;align-items:center;gap:6px;font-size:12.5px;font-weight:500;line-height:1.15;color:#fff;text-shadow:0 0 3px #000,0 0 7px #000}
+.pl i{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(0,0,0,.6)}
+.pl span small{display:block;font-size:.9em;opacity:.9;font-weight:400}
+.pl.c-district{font-size:15px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+.pl.c-district i{display:none}
+.pl.c-landmark span{font-weight:600}
+.pl:hover span{text-decoration:underline}
+body.light .sl{color:#3a3d44;text-shadow:0 0 2px #fff,0 0 5px #fff}
+body.light .sl.r0,body.light .sl.r1{color:#7a4b12}
+body.light .pl{color:#16181c;text-shadow:0 0 2px #fff,0 0 5px #fff}
+body.light .pl.c-district{color:#9a4a12}
+
+#credits{position:absolute;z-index:4;right:18px;bottom:120px;max-width:min(560px,60%);font-size:10.5px;color:var(--mute);text-align:right;text-shadow:0 0 4px var(--night)}
+body.light #credits{text-shadow:0 0 4px #fff}
+#load{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:var(--night);color:var(--mute);font-size:15px;transition:opacity .5s}
+
+/* about dialog */
+#dlg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:none;place-items:center;padding:18px}
+#dlg .card{position:relative;max-width:640px;max-height:85vh;overflow:auto;padding:24px 26px;background:#141922;color:#f2ede4}
+#dlg h2{margin:0 0 10px;font-size:24px}
+#dlg li,#dlg p{font-size:15px;line-height:1.55;color:#cfcac0}
+#dlg small{color:#8f8b83;font-size:12.5px;line-height:1.5;display:block;margin-top:12px}
+#dlg button{position:absolute;top:10px;right:12px;border:0;background:none;color:#aaa;font-size:24px;width:40px;height:40px}
+
+@media (max-width:820px){
+  #title{padding:14px 16px}#title p{display:none}.figs b{font-size:19px}
+  #ctl{display:none;top:auto;bottom:96px;right:12px;left:12px;width:auto}
+  #ctl.open{display:block}
+  #ctlbtn{display:block;position:absolute;z-index:6;top:18px;right:18px;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:20px}
+  #title{width:calc(100% - 100px)}
+  #scale,#north{display:none}
+  #views{right:12px;flex-wrap:nowrap;overflow-x:auto}
+  #views button{flex:none}
+  #info{right:12px;left:12px;width:auto;top:auto;bottom:96px}
+  #views{bottom:96px;left:12px}
+  #legend{bottom:12px;left:12px;right:12px}
+  #bases{top:72px;right:12px;bottom:auto;flex-direction:column;padding:6px}
+  #bases button{width:50px;height:50px}
+  #credits{bottom:150px;left:12px;right:12px;max-width:none;text-align:left}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="labels"></div>
+<div id="load">Loading Jeddah…</div>
+
+<header class="card" id="title">
+  <div class="kick">Jeddah · Al-Balad · 2026</div>
+  <h1>The city that remains</h1>
+  <div class="ar" dir="rtl">جدة البلد في ثلاثة أبعاد</div>
+  <p><b>4,282 buildings</b> still stand in downtown Jeddah in late 2026. Since 2020, demolitions have cleared <b>4,495</b> more, mostly east and south of the historic core. Heights are satellite estimates, rounded to whole floors.</p>
+  <div class="figs">
+    <div><b>4,282</b><span>buildings standing, Nov 2026</span></div>
+    <div class="c"><b>4,495</b><span>outlines cleared since 2020</span></div>
+    <div><b>17.5 m</b><span>median height, about five floors</span></div>
+  </div>
+  <button id="about">How this map was made</button>
+</header>
+
+<button id="ctlbtn" aria-label="Map settings">☰</button>
+<aside class="card" id="ctl">
+  <h2>Layers</h2>
+  <div class="tg"><span>Buildings in 3D</span><input class="sw" type="checkbox" id="t3d" checked></div>
+  <div class="tg"><span>Cleared since 2020</span><input class="sw" type="checkbox" id="tgone"></div>
+  <div class="tg"><span>Streets</span><input class="sw" type="checkbox" id="troads" checked></div>
+  <div class="tg"><span>Names</span><input class="sw" type="checkbox" id="tnames" checked></div>
+  <label class="r" for="lang">Name language
+    <select id="lang"><option value="both">English + العربية</option><option value="en">English</option><option value="ar">العربية</option></select></label>
+  <label class="r" for="color">Color buildings by
+    <select id="color"><option value="f">Floors</option><option value="s">Where the height came from</option></select></label>
+  <label class="r" for="vs">Height exaggeration <b id="vsv">1×</b>
+    <input id="vs" type="range" min="1" max="3" step="0.25" value="1"></label>
+</aside>
+
+<nav class="card" id="views" aria-label="Places">
+  <button data-v="all" class="on">Overview</button>
+  <button data-v="balad">Al-Balad</button>
+  <button data-v="bank">SNB Tower</button>
+  <button data-v="cleared">What was cleared</button>
+</nav>
+
+<div class="card" id="legend">
+  <div>
+    <div class="t" id="legt">Floors (estimated)</div>
+    <div id="ramp"></div>
+    <div class="lab" id="legl"><span>1</span><span>7</span><span>13+</span></div>
+  </div>
+  <div id="gonekey"><i></i>Cleared since 2020</div>
+  <div id="scale"><span id="scalet">200 m</span><div id="scaleb" style="width:80px"></div></div>
+  <button id="north" aria-label="Reset to north"><svg id="northsvg" width="22" height="22" viewBox="0 0 22 22"><path d="M11 2 L15 13 L11 11 L7 13 Z" fill="#ff6b4a"/><path d="M11 20 L7 13 L11 11 L15 13 Z" fill="currentColor" opacity=".5"/><text x="11" y="9.5" text-anchor="middle" font-size="5" font-weight="700" fill="#fff">N</text></svg></button>
+</div>
+
+<div class="card" id="bases" role="group" aria-label="Base map">
+  <button data-b="dark" class="on"><img alt="" id="th-dark"><span>Night</span></button>
+  <button data-b="light"><img alt="" id="th-light"><span>Light</span></button>
+  <button data-b="sat"><img alt="" id="th-sat"><span>Satellite</span></button>
+</div>
+<div id="credits"></div>
+
+<section class="card" id="info" aria-live="polite">
+  <button id="infox" aria-label="Close">×</button>
+  <h3 id="ih">Building</h3>
+  <div class="sub" id="isub"></div>
+  <div class="big"><div><b id="ifl">5</b><span>floors (est.)</span></div><div><b id="ihh">17.5</b><span>meters</span></div></div>
+  <dl id="idl"></dl>
+  <div class="links"><a id="iesri" target="_blank" rel="noopener">Esri satellite ↗</a><a id="igm" target="_blank" rel="noopener">Google Maps ↗</a><a id="ige" target="_blank" rel="noopener">Google Earth 3D ↗</a></div>
+</section>
+
+<div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgh"><div class="card">
+  <button id="dlgx" aria-label="Close">×</button>
+  <h2 id="dlgh">How this map was made</h2>
+  <ol>
+    <li><b>Outlines.</b> Hand-traced OpenStreetMap outlines where they exist, elsewhere Microsoft's 2024 machine-traced footprints from GlobalBuildingAtlas (TU Munich). Outlines under 30 m² and outlines standing in open water are removed.</li>
+    <li><b>What was cleared.</b> Median Sentinel-2 composites from late 2020 and November 2026 were compared. Land that changed from textured city fabric to flat bright sand was marked cleared, and outlines mostly inside it are shown only in the "Cleared since 2020" layer.</li>
+    <li><b>Heights.</b> GlobalBuildingAtlas ranks the buildings inside each 100 m cell from 3 m PlanetScope imagery, and the JRC GHS-BUILT-H 2018 grid sets each cell's average. A building may not be taller than three times its width, and heights are rounded to whole floors of 3.5 m. OpenStreetMap floor counts win where mapped, and the National Commercial Bank tower uses its published 126 m (CTBUH) with its three open courtyards.</li>
+    <li><b>Accuracy.</b> Against the few buildings with recorded floor counts, single heights are off by about ±10 m; neighbourhood patterns are the reliable part. Outlines line up with the 2026 Sentinel-2 image within 2.5 m. In oblique satellite photos, tall roofs lean away from their bases, so they can look offset from these blocks.</li>
+  </ol>
+  <small>Sources: building outlines © OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL) via GlobalBuildingAtlas (Zhu et al., 2025, TU Munich); heights GlobalBuildingAtlas and GHS-BUILT-H R2023A, European Commission JRC (CC BY 4.0); change detection contains modified Copernicus Sentinel data 2020 and 2026; streets and names © OpenStreetMap contributors (ODbL); base maps Esri World Imagery and Esri Light/Dark Gray Canvas (Esri, Maxar, Earthstar Geographics, HERE, Garmin, and the GIS User Community). Map by Ali Abutaleb, PhD.</small>
+</div></div>
+
+<script src="https://unpkg.com/deck.gl@9.1.15/dist.min.js"></script>
+<script>
+const STREETS = [["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2631,3306,98],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2528,3746,102],["al Corniche Road","طريق الكورنيش",1,409,4237,127],["al Corniche Road","طريق الكورنيش",1,445,4700,112],["al Corniche Road","طريق الكورنيش",1,256,5156,108],["al Corniche Road","طريق الكورنيش",1,-176,5333,-177],["al Corniche Road","طريق الكورنيش",1,665,4063,61],["King Abdullah Roundabout","",2,1043,4743,61],["King Abdullah Roundabout","",2,861,4832,-123],["Amana st.","شارع الامانة",2,789,4190,41],["Amana st.","شارع الامانة",2,1027,4404,137],["Amana st.","شارع الامانة",2,1489,4791,-139],["Amana st.","شارع الامانة",2,1203,4555,-138],["Al Falah Road","طريق الفلاح",0,1679,1340,-84],["Al Falah Road","طريق الفلاح",0,1760,926,-79],["Al Falah Road","طريق الفلاح",0,1844,512,-78],["Al Falah Road","طريق الفلاح",0,1970,111,-55],["Al Falah Road","طريق الفلاح",0,2366,-56,-4],["Al Falah Road","طريق الفلاح",0,2817,-96,-6],["Al Falah Road","طريق الفلاح",0,3269,-114,0],["Al Falah Road","طريق الفلاح",0,3721,-120,-1],["Al Falah Road","طريق الفلاح",0,4174,-127,-1],["Al Falah Road","طريق الفلاح",0,4626,-137,-2],["Al Falah Road","طريق الفلاح",0,5076,-172,-13],["Al Falah Road","طريق الفلاح",0,5491,-336,-27],["Al Falah Road","طريق الفلاح",0,5895,-527,-27],["Al Falah Road","طريق الفلاح",0,6299,-717,-27],["Al Falah Road","طريق الفلاح",0,6709,-893,-17],["Al Falah Road","طريق الفلاح",0,7158,-941,-3],["Al Falah Road","طريق الفلاح",0,7609,-967,-4],["Al Falah Road","طريق الفلاح",0,8061,-994,-4],["Al Falah Road","طريق الفلاح",0,8513,-1022,-4],["Al Falah Road","طريق الفلاح",0,8964,-1050,-4],["Al Falah Road","طريق الفلاح",0,9416,-1074,-4],["Old Makkah road","طريق مكة القديم",1,4202,2616,2],["Old Makkah road","طريق مكة القديم",1,4621,2473,-25],["Old Makkah road","طريق مكة القديم",1,5028,2292,-25],["Old Makkah road","طريق مكة القديم",1,5435,2112,-26],["Old Makkah road","طريق مكة القديم",1,5841,1929,-26],["Old Makkah road","طريق مكة القديم",1,6248,1747,-26],["Old Makkah road","طريق مكة القديم",1,6655,1568,-24],["Old Makkah road","طريق مكة القديم",1,5432,2135,154],["Old Makkah road","طريق مكة القديم",1,4182,2637,172],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,3142,2647,138],["Al Mathaf Lane","",4,2750,2920,167],["","طريق الملك عبدالعزيز",1,2325,2691,-66],["","طريق الملك عبدالعزيز",1,2338,2208,-106],["","طريق الملك عبدالعزيز",1,2749,2120,12],["Al Falah Road","طريق الفلاح",0,7626,-946,176],["Al Falah Road","طريق الفلاح",0,6728,-873,163],["Al Falah Road","طريق الفلاح",0,4651,-112,179],["Al Falah Road","طريق الفلاح",0,4200,-107,179],["Al Falah Road","طريق الفلاح",0,2396,-40,174],["Hail Street","شارع حائل",1,2123,2044,93],["Hail Street","شارع حائل",1,2163,2527,101],["Hail Street","شارع حائل",1,1700,4783,-64],["Hail Street","شارع حائل",1,1909,4390,-72],["Hail Street","شارع حائل",1,2053,3969,-72],["Al Andalus Road","طريق الأندلس",1,1246,3672,-85],["Al Andalus Road","طريق الأندلس",1,1471,3176,-66],["Al Andalus Road","طريق الأندلس",1,1205,4040,-74],["","طريق الكورنيش",1,1860,2775,-168],["","طريق الكورنيش",1,1460,2932,119],["","طريق الكورنيش",1,1258,3316,127],["","طريق الكورنيش",1,1073,3684,90],["Al Andalus Road","طريق الأندلس",0,1571,2711,-87],["","طريق الملك عبدالعزيز",1,2316,2897,-120],["Qabil Street","شارع قابل",4,2497,2407,3],["Souk Al Alawi","سوق العلوي",4,2828,2463,29],["Jami'e Souk","",4,2771,2602,-172],["Dhahab Street","",1,2495,2771,-85],["Dhahab Street","",1,2662,2339,-60],["","اهل المنزلة",4,3174,2765,95],["","اهل المنزلة",4,3163,3051,94],["Hail Street","شارع حائل",1,2124,3187,-110],["Hail Street","شارع حائل",1,1476,5174,122],["Hail Street","شارع حائل",1,1204,5574,122],["Hail Street","شارع حائل",1,954,5985,114],["Hail Street","شارع حائل",1,685,6377,116],["Hail Street","شارع حائل",1,483,6812,112],["","طريق الملك عبد العزيز",1,477,6075,-71],["","طريق الملك عبد العزيز",1,623,5569,-74],["","طريق الملك عبد العزيز",1,793,5069,-72],["","بذور القناعة 44",4,543,4201,-3],["","بذور القناعة 44",4,758,4382,44],["","بذور القناعة 44",4,746,4864,110],["","بذور القناعة 44",4,647,5121,109],["","بذور القناعة 44",4,528,5370,125],["","اسماعيل العظم 17",4,690,4621,20],["","نجم المدينه 40",4,557,4316,134],["","السفراء 15",4,732,4546,-161],["","راية الاتحاد 19",4,673,4701,20],["","طيبة",4,1618,2972,83],["","طيبة",4,1644,3290,85],["","طيبة",4,1658,3608,87],["","طيبة",4,1667,3927,89],["","طيبة",4,1796,4209,26],["","زهرة الفل",4,2490,1041,-6],["","طيبة",4,1654,3751,-91],["","حمزة شحاته",1,1231,3730,-91],["","حمزة شحاته",1,1419,3249,-64],["","حمزة شحاته",1,1578,2937,102],["","شجرة الصنوبر",4,2484,989,-6],["Hail Street","شارع حائل",1,2103,3062,84],["Hail Street","شارع حائل",1,2273,3487,95],["Hail Street","شارع حائل",1,1935,4354,106],["Hail Street","شارع حائل",1,2087,2788,-68],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2012,6701,-78],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2116,6239,-77],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2154,5769,-86],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2191,5298,-88],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2231,4828,-85],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2271,4357,-69],["","زيد بن عمرو",1,4553,4286,-3],["","زيد بن عمرو",1,4991,4044,-20],["","زيد بن عمرو",1,5483,3882,-19],["Al Matar Street","شارع المطار",2,4171,4103,-155],["Al Matar Street","شارع المطار",2,3670,3733,40],["Al Matar Street","شارع المطار",2,3907,3916,40],["Al Matar Street","شارع المطار",2,2819,3156,38],["Al Andalus Road","طريق الأندلس",0,1603,2181,-85],["Al Andalus Road","طريق الأندلس",0,1629,2183,95],["Al Andalus Road","طريق الأندلس",0,1645,1703,-85],["King Fahd Road","طريق الملك فهد",0,1793,1670,5],["King Fahd Road","طريق الملك فهد",0,3350,4767,94],["King Fahd Road","طريق الملك فهد",0,3344,4279,-99],["King Fahd Road","طريق الملك فهد",0,3335,3881,-66],["King Fahd Road","طريق الملك فهد",0,3591,3551,-53],["King Fahd Road","طريق الملك فهد",0,3770,3183,-73],["King Fahd Road","طريق الملك فهد",0,3892,2792,-74],["King Fahd Road","طريق الملك فهد",0,3972,2395,-95],["King Fahd Road","طريق الملك فهد",0,3778,2041,-140],["King Fahd Road","طريق الملك فهد",0,3397,1847,-161],["King Fahd Road","طريق الملك فهد",0,2971,1751,-169],["King Fahd Road","طريق الملك فهد",0,2535,1724,-177],["King Fahd Road","طريق الملك فهد",0,2098,1702,-177],["King Abdullah Road","طريق الملك عبدالله",0,1176,4890,-154],["King Abdullah Road","طريق الملك عبدالله",0,1555,5027,-169],["King Abdullah Road","طريق الملك عبدالله",0,1184,4873,29],["King Abdullah Street","طريق الملك عبدالله",2,1487,4987,15],["King Abdullah Street","طريق الملك عبدالله",1,1252,4938,-154],["","المدارس",4,2016,3696,29],["","المدارس",4,1470,3521,-1],["","المدارس",4,1747,3565,-178],["","نجران",4,1465,3650,-1],["","نجران",4,1749,3687,-152],["","حمزة شحاته",2,2071,3445,26],["","الواحة",4,1776,3010,-5],["","الواحة",4,1991,3111,85],["","الواحة",4,2010,3410,115],["","الطرف",4,1501,3713,-91],["","المزاحمية",4,1345,3736,-91],["","سبهات",4,1449,3670,89],["","القريات",4,1397,3715,-91],["","تاروت",4,1551,3712,-91],["","خميس مشيط",4,1505,3777,178],["","ابقيق",4,1464,3818,-2],["","تربة",4,1601,3711,-91],["","وادي عشيرات",4,3111,2903,-105],["Fayd as Samaa","",4,831,5471,-71],["Fayd as Samaa","",4,930,5205,-71],["Fayd as Samaa","",4,1030,4940,-71],["","عبدالله بالخير",4,3778,4008,128],["","عبدالله بالخير",4,3532,4193,140],["","ابن ايوب الشافعى 9",4,572,4411,-156],["Al Andalus Road","طريق الأندلس",1,1085,4402,110],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2243,5558,95],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2206,5962,95],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2169,6364,103],["Al Matar Street","شارع المطار",2,3110,3339,29],["Al Matar Street","شارع المطار",2,3410,3533,39],["Al Matar st.","شارع المطار",4,3949,3880,-120],["Al Matar st.","شارع المطار",4,3711,3690,-141],["Al Andalus Road","طريق الأندلس",0,922,4780,-70],["","شارع الملك خالد",1,3649,1202,-145],["","شارع الملك خالد",1,3177,1006,-159],["","شارع الملك خالد",1,2684,865,179],["","شارع الملك خالد",1,2169,915,171],["","شارع الملك خالد",1,1681,780,-159],["","شارع الملك خالد",1,4459,1947,-134],["","شارع الملك خالد",1,4048,1557,-133],["","شارع الملك خالد",1,4701,3197,109],["","شارع الملك خالد",1,4567,3597,106],["","شارع الملك خالد",1,4434,3996,107],["Al Andalus Road","طريق الأندلس",1,809,5121,108],["Al Andalus Road","طريق الأندلس",1,665,5562,105],["Al Andalus Road","طريق الأندلس",1,539,6007,109],["","البشير",4,4014,4070,98],["","المدارس",4,3459,3980,51],["","المدارس",4,3680,4241,36],["","المدارس",4,4016,4357,19],["Hail Street","شارع حائل",1,2186,3642,-63],["Al-Madares Street","شارع المدارس",4,2316,3791,10],["","سليمان النانية",4,2733,3529,-7],["","حمزة شحاته",2,2401,3563,10],["","البشير",4,3964,4306,-68],["","محمد المعشوق",4,3816,4190,-173],["","العابد",4,3576,4253,-74],["","الصفوة",4,3616,4284,-72],["","شارع الاصدقاء",4,3662,4309,-69],["","الإنشراح",4,3855,4346,20],["","عبدالله بن عبيد",4,3472,3863,120],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,2658,4915,-86],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,2680,4623,-85],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,2720,4334,-74],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,2775,4047,-84],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,2794,3757,-72],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,2869,3473,-82],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,2928,3063,-95],["","وادي نيمار",4,3089,2754,-107],["","اهل البركة",4,3100,2796,11],["","وادي فيصل",4,3174,3284,74],["","الدمام",4,1760,3639,-153],["","حمزة شحاته",2,1694,3271,-153],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2485,3885,-79],["Al-Madinah Al-Munawwarah Road","طريق المدينة المنورة",1,2612,3339,-82],["Zahab Street","شار الذهب",3,2674,962,-95],["","وادي العمارية",4,3065,3294,13],["Al-Madares Street","شارع المدارس",4,2641,3804,-9],["Khalid Bin Al Walid Street","شارع خالد بن الوليد",2,2922,3293,-58],["Al Mathaf Lane","",2,2895,2904,173]];
+const PLACES = [["Azizeya Mosque","مسجد العزيزية","mosque",2746,3761],["Ruwais (Red) Mosque","","mosque",1011,3738],["Corniche Center","مركز الكورنيش التجاري","mall",2254,2614],["Corniche Commercial Center","","mall",2241,2548],["Beit Nassif","بيت نصيف","landmark",2767,2396],["Fish Market","سوق السمك","shop",1284,2896],["Red Sea Palace Hotel","","hotel",2291,2959],["Jeddah Trident Hotel","","hotel",2280,1356],["Islamic Development Bank","البنك الإسلامي للتنمية","gov",4149,1578],["Alinma Bank","","bank",2310,2689],["SABB","","bank",2314,2148],["Riyad Bank","","bank",2335,2111],["NCB IT Center","مركز تقنية المعلومات - البنك الأهلي","bank",1912,3161],["Jeddah Chamber of Commerce","غرفة جدة","gov",1322,4731],["Al Noor Medical Centre","","health",3427,4276],["Al Ryan Intl Clinic","","health",3368,4091],["Badruddin Polyclinic","","health",3050,4200],["Badr Al Tamam Polyclinic","","health",3084,4176],["MGD Computer Systems","مجد التطوير","office",1993,3888],["Institute of Public Administration","معهد الإدارة العامة","gov",3893,4114],["Saudia IT Building","","office",4095,4117],["Passports Office, Kandara","الجوازات - الكندرة","gov",3796,3944],["Labor Office","مكتب العمل بجدة","gov",3710,4041],["Al Sulaiman Mosque","مسجد السليمان","mosque",3928,3838],["Jeddah National Hospital","مستشفى جدة الوطني","health",4090,3918],["Al Badr Hotel","فندق البدر","hotel",3813,3815],["Golden Tulip Jeddah","جولدن توليب جدة","hotel",3548,3692],["Bin Ladin Plaza","مركز بن لادن بلازا","mall",3395,3885],["Al Shuala Center","مركز الشعلة","mall",3149,2613],["King Abdulaziz Mosque","مسجد الملك عبدالعزيز","mosque",3129,2758],["STC","شركة الاتصالات السعودية","office",2889,3325],["Madinah Palace Hotel","فندق قصر المدينة","hotel",1418,3544],["Grand Saha Hotel","جراند الساحة","hotel",2377,4448],["Indian Passport Centre","مركز الجوازات الهندية","gov",1743,4840],["Al Nasr Hotel","فندق النصر","hotel",2574,2616],["Consulate of Canada","قنصلية كندا","gov",2301,4506],["Family Medicine Speciality Center","مجمع طب العائلة المتخصص","health",4337,4948],["Ministry of Defense","وزارة الدفاع","gov",2742,3046],["Bab Sharif","باب شريف","landmark",2734,2107],["Lake Al Arbaeen","بحيرة الأربعين","landmark",2313,3191],["Old Jeddah (Al-Balad)","جدة القديمة (البلد)","landmark",2750,2421],["Ribat Al-Khunji Al-Kabeer","رباط الخونجي الكبير","landmark",2692,2839],["Baeshen House","بيت باعشن","landmark",2669,2696],["Al-Shafi'i Mosque","مسجد الشافعي","mosque",2743,2610],["Lahdat Hotel (Al Balad)","فندق لحظات (البلد)","hotel",2476,1789],["Ishbiliya International School","مدرسة إشبيليا العالمية","school",2734,4673],["Al Andalus Tolen Hotel","","hotel",1282,3952],["Qishla of Jeddah","قشلة جدة","landmark",2856,3078],["Sharbatly House","بيت الشربتلي","landmark",2714,2905],["Jeddah Municipal Museum","متحف بلدية جدة","landmark",2267,2777],["Ministry of Foreign Affairs","وزارة الخارجية","gov",2735,3234],["Jamjoom Building","مبنى الجمجوم","building",2968,3003],["Queen's Building","مبنى الملكة","building",2410,2458],["Al Dahab Mosque","مسجد الذهب","mosque",2653,2228],["King Saud Mosque, Khuzam Palace","جامع الملك سعود بقصر خزام","mosque",4262,1664],["Saudi Post, Al Balad","البريد السعودي - البلد","gov",2233,2276],["Al Mahmal Parking","مواقف المحمل","other",2249,2378],["Al Balad Police Station","مركز شرطة البلد","gov",1663,4102],["Al Sariah Square","السارية سكوير","building",1759,4977],["Bab Jadid","باب جديد","landmark",2630,2925],["Jeddah Municipality","أمانة محافظة جدة","gov",773,4053],["Bab Makkah","باب مكة","landmark",3270,2526],["Al Abeer Hospital","مستشفى العبير","health",2743,4357],["Abuzinadah Hospital","مستشفى أبو زنادة","health",1967,4857],["United Doctors Hospital","مستشفى الأطباء المتحدون","health",639,4559],["Al Maamar Mosque","مسجد المعمار","mosque",2670,2436],["Historic Jeddah","جدة التاريخية","district",2455,2652],["Al Arbaeen Lake Park","حديقة بحيرة الأربعين","park",2486,3053],["Jaffali Mosque","مسجد الجفالي","mosque",2558,3263],["Holiday Inn Jeddah Corniche","","hotel",618,4617],["teamLab Borderless Jeddah","تيم لاب بوردرليس جدة","landmark",2325,3480],["Al Falah Schools","مدارس الفلاح","school",2907,2719],["Naviti by Warwick","نافيتي من ورويك","hotel",1928,4954],["Hail Tower","برج حائل","building",1560,4963],["Kandara Cemetery 2","مقبرة الكندرة 2","other",4337,3910],["Gateway Coffee","بوابة القهوة","food",2674,2359],["Baeshen Seafood","باعشن للأسماك","food",2400,2719],["Al Baik","البيك","food",2338,2300],["Divan Memories Cafe","","food",2333,2361],["Rawshan Cafe","روشان كافيه","food",2682,2710]];
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const {Deck, PolygonLayer, PathLayer, TileLayer, BitmapLayer, FlyToInterpolator, LightingEffect, AmbientLight, DirectionalLight} = deck;
+const X0 = 39.16, Y0 = 21.46;
+const ESRI = {dark:'Canvas/World_Dark_Gray_Base', light:'Canvas/World_Light_Gray_Base', sat:'World_Imagery'};
+const MAXZ = {dark:16, light:16, sat:19};
+const CRED = {
+  dark:'Base map: Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS User Community',
+  light:'Base map: Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS User Community',
+  sat:'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community'};
+const VIEWS = {
+  all:{longitude:39.1855,latitude:21.4872,zoom:14.9,pitch:52,bearing:-18},
+  balad:{longitude:39.1868,latitude:21.4852,zoom:16.8,pitch:60,bearing:28},
+  bank:{longitude:39.1830,latitude:21.4874,zoom:17.4,pitch:68,bearing:-58},
+  cleared:{longitude:39.1925,latitude:21.4840,zoom:15.4,pitch:48,bearing:-8}
+};
+const SRC = ['OpenStreetMap height tag','OpenStreetMap floors × 3.5 m','GlobalBuildingAtlas ranked, GHSL cell average','GlobalBuildingAtlas only','Default','Published height (CTBUH)'];
+const SRC_COL = [[124,58,237],[217,70,160],[245,194,107],[90,169,201],[150,150,150],[255,107,74]];
+// warm coral-stone ramp, 1 to 13+ floors
+const RAMP = [[255,236,196],[252,214,153],[248,186,113],[243,153,85],[232,118,70],[214,86,62],[189,58,58],[160,40,60],[128,28,58],[96,20,52]];
+const floorsOf = h => Math.max(1, Math.round(h/3.5));
+const colOf = b => { if (st.color === 's') return SRC_COL[b.s];
+  const t = Math.min(1, (floorsOf(b.h) - 1)/12)*(RAMP.length - 1), i = Math.floor(t), f = t - i, a = RAMP[i], c = RAMP[Math.min(i+1, RAMP.length-1)];
+  return a.map((v,j) => Math.round(v + (c[j]-v)*f)); };
+
+const st = {base:'dark', d3:true, gone:false, roads:true, names:true, lang:'both', color:'f', vs:1, sel:null};
+let B = [], PARENTS = [], GONE = [], ROADS = [], PL = [], ST = [], view = {...VIEWS.all};
+
+// thumbnails of each base map (one tile over Al-Balad)
+{ const z = 15, n = 2**z, x = Math.floor((39.1868+180)/360*n), lr = 21.4852*Math.PI/180, y = Math.floor((1 - Math.log(Math.tan(lr) + 1/Math.cos(lr))/Math.PI)/2*n);
+  for (const k of ['dark','light','sat']) $('th-'+k).src = `https://server.arcgisonline.com/ArcGIS/rest/services/${ESRI[k]}/MapServer/tile/${Math.min(z, MAXZ[k])}/${y}/${x}`; }
+
+// legend ramp
+$('ramp').innerHTML = Array.from({length:13}, (_, i) => { const c = colOf({h:(i+1)*3.5, s:2}); return `<i style="height:${8 + i*1.6}px;background:rgb(${c})"></i>`; }).join('');
+
+const lighting = new LightingEffect({amb:new AmbientLight({color:[255,255,255], intensity:1.0}),
+  sun:new DirectionalLight({color:[255,236,210], intensity:1.9, direction:[-2,-3,-4]})});
+
+function layers(){
+  const L = [];
+  L.push(new TileLayer({
+    id:`base-${st.base}`, data:`https://server.arcgisonline.com/ArcGIS/rest/services/${ESRI[st.base]}/MapServer/tile/{z}/{y}/{x}`,
+    minZoom:0, maxZoom:MAXZ[st.base], tileSize:256,
+    renderSubLayers: p => { const [[w,s],[e,n]] = p.tile.boundingBox; return new BitmapLayer(p, {data:null, image:p.data, bounds:[w,s,e,n]}); }
+  }));
+  if (st.roads && ROADS.length){
+    const W = [16,14,11,9,7,5,3], th = st.base;
+    const casing = th === 'light' ? [205,200,192,255] : th === 'sat' ? [0,0,0,120] : [8,10,14,255];
+    const fill = c => th === 'light' ? (c <= 1 ? [252,214,153,255] : [255,255,255,255])
+      : th === 'sat' ? (c <= 1 ? [255,214,140,200] : [255,255,255,120])
+      : (c <= 1 ? [120,96,60,255] : c <= 3 ? [70,76,88,255] : [52,57,66,255]);
+    L.push(new PathLayer({id:'rc', data:ROADS, getPath:d => d.p, getWidth:d => W[d.c] + 2, widthUnits:'meters', widthMinPixels:1.2,
+      getColor:casing, capRounded:true, jointRounded:true, parameters:{depthTest:false}, updateTriggers:{getColor:[th]}}));
+    L.push(new PathLayer({id:'rf', data:ROADS, getPath:d => d.p, getWidth:d => W[d.c], widthUnits:'meters', widthMinPixels:0.8,
+      getColor:d => fill(d.c), capRounded:true, jointRounded:true, parameters:{depthTest:false}, updateTriggers:{getColor:[th]}}));
+  }
+  if (st.gone) L.push(new PolygonLayer({id:'gone', data:GONE, getPolygon:d => d.p, pickable:true,
+    getFillColor:[255,107,74,85], getLineColor:[255,107,74,230], lineWidthMinPixels:0.8, parameters:{depthTest:false}}));
+  L.push(new PolygonLayer({
+    id:'bldg', data:B, extruded:st.d3, pickable:true, autoHighlight:true, highlightColor:[255,255,255,90],
+    getPolygon:b => b.z0 ? b.p.map(q => [q[0], q[1], b.z0*st.vs]) : b.p,
+    getElevation:b => b.ez, elevationScale:st.vs,
+    getFillColor:b => b.parent === st.sel ? [255,255,255] : colOf(b.parent),
+    getLineColor:[0,0,0,60], lineWidthMinPixels:st.d3 ? 0 : 0.5, stroked:!st.d3,
+    material:{ambient:0.5, diffuse:0.6, shininess:20, specularColor:[40,40,40]},
+    updateTriggers:{getFillColor:[st.color, st.sel], getPolygon:[st.vs]}
+  }));
+  return L;
+}
+
+const dg = new Deck({
+  parent:$('map'), initialViewState:view, controller:{touchRotate:true, inertia:true}, effects:[lighting], layers:[],
+  onViewStateChange:({viewState}) => { view = viewState; hud(); },
+  onAfterRender:() => { try { drawLabels(); } catch (e) { console.warn(e); } },
+  onClick:info => select(info.object && !info.object.gone ? info.object.parent : null),
+  getTooltip:({object:b}) => b && (b.gone ? {text:'Cleared since 2020'} : {text:`${nameOf(b.parent) ? nameOf(b.parent) + ' · ' : ''}${floorsOf(b.parent.h)} floors · ${b.parent.h} m`}),
+  getCursor:({isHovering, isDragging}) => isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'
+});
+const refresh = () => dg.setProps({layers:layers()});
+const fly = v => dg.setProps({initialViewState:{...v, transitionDuration:matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800, transitionInterpolator:new FlyToInterpolator()}});
+
+// scale bar and north arrow
+function hud(){
+  const mpp = 40075016.686*Math.cos(view.latitude*Math.PI/180)/(512*2**view.zoom);
+  const steps = [10,20,50,100,200,500,1000,2000,5000]; let m = steps[0];
+  for (const s of steps) if (s/mpp <= 110) m = s;
+  $('scaleb').style.width = `${Math.round(m/mpp)}px`; $('scalet').textContent = m >= 1000 ? `${m/1000} km` : `${m} m`;
+  $('northsvg').style.transform = `rotate(${-(view.bearing || 0)}deg)`;
+}
+$('north').onclick = () => fly({...view, bearing:0, pitch:view.pitch});
+
+// ---------- names
+const CAT = {district:{c:'#f5c26b',z:13.6,p:0,t:'Historic district'}, landmark:{c:'#ff9a6b',z:14.6,p:1,t:'Landmark'},
+  mosque:{c:'#7fd1a8',z:15.4,p:2,t:'Mosque'}, gov:{c:'#9fb8ff',z:15.4,p:2,t:'Government or public office'}, hotel:{c:'#e79ad6',z:15.6,p:2,t:'Hotel'},
+  health:{c:'#ff8f8f',z:15.4,p:2,t:'Hospital or clinic'}, mall:{c:'#ffd27f',z:15.4,p:2,t:'Shopping center'}, park:{c:'#8fd17f',z:15.2,p:2,t:'Park'},
+  school:{c:'#c3e88d',z:15.9,p:3,t:'School'}, building:{c:'#ffffff',z:15.6,p:3,t:'Building'}, bank:{c:'#b5c7d3',z:16.4,p:4,t:'Bank'},
+  office:{c:'#b5c7d3',z:16.4,p:4,t:'Office'}, shop:{c:'#ffd27f',z:15.8,p:3,t:'Market'}, food:{c:'#ffb38a',z:17.0,p:5,t:'Restaurant or cafe'}, other:{c:'#cfcfcf',z:16.8,p:5,t:'Place'}};
+const SZ = [14.2, 14.6, 15.4, 16.2, 16.6];
+const JUNK = /toko barang|العمودي للاقمشة|شراع برج الميناء/;
+const nameOf = b => b.osm ? (st.lang === 'ar' ? (b.osm.ar || b.osm.en) : (b.osm.en || b.osm.ar)) : b.nm;
+const cen = r => [r.reduce((a,q) => a+q[0], 0)/r.length, r.reduce((a,q) => a+q[1], 0)/r.length];
+function inRing(x, y, r){ let c = false; for (let i = 0, j = r.length-1; i < r.length; j = i++){ const [xi,yi] = r[i], [xj,yj] = r[j];
+  if ((yi > y) !== (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi) + xi) c = !c; } return c; }
+function initNames(){
+  const at = (x, y) => PARENTS.find(b => x >= b.bb[0] && x <= b.bb[2] && y >= b.bb[1] && y <= b.bb[3] && inRing(x, y, b.ring)) || null;
+  PL = PLACES.filter(r => r[0] !== 'Old Jeddah (Al-Balad)').map(r => ({en:r[0], ar:r[1], cat:r[2], lon:X0 + r[3]/1e5, lat:Y0 + r[4]/1e5}));
+  const t = PARENTS.find(b => b.nm && b.nm.startsWith('National Commercial Bank'));
+  if (t){ const [lon, lat] = cen(t.ring); PL.push({en:'Saudi National Bank (SNB) Tower', ar:'برج البنك الأهلي السعودي', cat:'landmark', lon, lat, b:t}); }
+  for (const p of PL){ if (!p.b) p.b = (p.cat === 'district' || p.cat === 'park') ? null : at(p.lon, p.lat);
+    if (p.b && (!p.b.osm || CAT[p.cat].p < CAT[p.b.osm.cat].p)) p.b.osm = p; }
+  for (const b of PARENTS) if (b.nm && !b.osm){ const ar = /[\u0600-\u06FF]/.test(b.nm), [lon, lat] = cen(b.ring);
+    const p = {en:ar ? '' : b.nm, ar:ar ? b.nm : '', cat:'building', lon, lat, b}; b.osm = p; PL.push(p); }
+  PL.sort((a, b) => CAT[a.cat].p - CAT[b.cat].p || (b.b?.h || 0) - (a.b?.h || 0));
+  ST = STREETS.map(r => ({en:r[0], ar:r[1], rk:r[2], lon:X0 + r[3]/1e5, lat:Y0 + r[4]/1e5, ang:r[5]*Math.PI/180})).sort((a, b) => a.rk - b.rk);
+  const box = $('labels');
+  for (const s of ST){ s.el = document.createElement('div'); s.el.className = `sl r${s.rk}`; box.appendChild(s.el); }
+  for (const p of PL){ p.el = document.createElement('div'); p.el.className = `pl c-${p.cat}`; box.appendChild(p.el);
+    p.el.onclick = () => p.b ? select(p.b) : fly({longitude:p.lon, latitude:p.lat, zoom:Math.max(view.zoom, 16.6), pitch:view.pitch, bearing:view.bearing}); }
+  setTexts();
+}
+function lbl(o){ const en = o.en || '', ar = o.ar || '';
+  if (st.lang === 'en') return esc(en || ar); if (st.lang === 'ar') return esc(ar || en);
+  return en && ar && en !== ar ? `${esc(en)}<small dir="rtl">${esc(ar)}</small>` : esc(en || ar); }
+function setTexts(){
+  const meas = (o, html) => { o.el.innerHTML = html; o.el.style.display = 'flex'; o.el.style.visibility = 'hidden';
+    o.w = o.el.offsetWidth; o.h = o.el.offsetHeight; o.el.style.display = 'none'; o.el.style.visibility = ''; };
+  for (const s of ST) meas(s, lbl(s));
+  for (const p of PL) meas(p, `<i style="background:${CAT[p.cat].c}"></i><span dir="auto">${lbl(p)}</span>`);
+}
+const M_LAT = 110574, mLon = lat => 111320*Math.cos(lat*Math.PI/180);
+function drawLabels(){
+  const vp = dg.getViewports()[0]; if (!vp || !PL.length) return;
+  const W = vp.width, H = vp.height, z = vp.zoom, boxes = [], on = st.names;
+  const free = (a, b, c, d) => { for (const q of boxes) if (a < q[2] && c > q[0] && b < q[3] && d > q[1]) return false; boxes.push([a,b,c,d]); return true; };
+  const near = (lon, lat) => Math.hypot((lon - vp.longitude)*mLon(lat), (lat - vp.latitude)*M_LAT) < 2600*2**(15 - z)*(1 + vp.pitch/35);
+  const top = H*(vp.pitch > 50 ? 0.12 : 0.02);
+  for (const p of PL){
+    let ok = on && z >= CAT[p.cat].z && near(p.lon, p.lat);
+    if (ok){ const [x, y] = vp.project([p.lon, p.lat, (p.b && st.d3 ? p.b.h*st.vs : 0) + 2]);
+      const lx = p.cat === 'district' ? x - p.w/2 : x - 6;
+      ok = isFinite(x) && x > -p.w && x < W + 20 && y > top && y < H + 10 && free(lx - 2, y - p.h - 2, lx + p.w + 2, y + 2);
+      if (ok) p.el.style.transform = `translate(${Math.round(lx)}px,${Math.round(y - p.h)}px)`; }
+    p.el.style.display = ok ? 'flex' : 'none';
+  }
+  const shown = {};
+  for (const s of ST){
+    let ok = on && st.roads && z >= SZ[s.rk] && near(s.lon, s.lat);
+    if (ok){ const d = 12, a = vp.project([s.lon, s.lat, 1.5]), b = vp.project([s.lon + Math.cos(s.ang)*d/mLon(s.lat), s.lat + Math.sin(s.ang)*d/M_LAT, 1.5]);
+      let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); if (ang > Math.PI/2) ang -= Math.PI; if (ang < -Math.PI/2) ang += Math.PI;
+      const hw = (Math.abs(Math.cos(ang))*s.w + Math.abs(Math.sin(ang))*s.h)/2, hh = (Math.abs(Math.sin(ang))*s.w + Math.abs(Math.cos(ang))*s.h)/2;
+      const [x, y] = a, key = s.en || s.ar, prev = shown[key] || [];
+      ok = isFinite(x) && x > -hw && x < W + hw && y > top && y < H + hh && !prev.some(([u,v]) => Math.hypot(u - x, v - y) < 260) && free(x - hw, y - hh, x + hw, y + hh);
+      if (ok){ shown[key] = [...prev, [x, y]]; s.el.style.transform = `translate(${Math.round(x - s.w/2)}px,${Math.round(y - s.h/2)}px) rotate(${(ang*180/Math.PI).toFixed(1)}deg)`; } }
+    s.el.style.display = ok ? 'block' : 'none';
+  }
+}
+
+// ---------- building card
+function select(b){
+  st.sel = b; refresh();
+  if (!b){ $('info').style.display = 'none'; return; }
+  const [lon, lat] = cen(b.ring), o = b.osm, tower = !!(b.nm && b.nm.startsWith('National Commercial Bank'));
+  $('ih').textContent = nameOf(b) || 'Building';
+  $('isub').textContent = o ? `${CAT[o.cat].t}${o.en && o.ar && st.lang !== 'ar' ? ' · ' + o.ar : ''}` : (b.c ? `Building (${b.c})` : 'Building outline');
+  $('ifl').textContent = tower ? '27' : floorsOf(b.h); $('ihh').textContent = b.h;
+  const rows = [['Height source', SRC[b.s]], ['Footprint', `${b.a.toLocaleString()} m²`],
+    ['GlobalBuildingAtlas raw', b.d == null ? 'n/a' : `${b.d} m`], ['GHSL cell average', b.g == null ? 'n/a' : `${b.g} m`],
+    ...(tower ? [['Form', 'Triangular tower, 7 + 9 + 7 floor stacks around open courtyards']] : []),
+    ['Location', `${lat.toFixed(5)}, ${lon.toFixed(5)}`]];
+  $('idl').innerHTML = rows.map(([k,v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  $('iesri').href = `https://www.arcgis.com/apps/mapviewer/index.html?basemapUrl=https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer&center=${lon.toFixed(6)},${lat.toFixed(6)}&level=19`;
+  $('igm').href = `https://www.google.com/maps/@${lat.toFixed(6)},${lon.toFixed(6)},150m/data=!3m1!1e3`;
+  $('ige').href = `https://earth.google.com/web/@${lat.toFixed(6)},${lon.toFixed(6)},20a,300d,35y,0h,60t,0r`;
+  $('info').style.display = 'block';
+}
+$('infox').onclick = () => select(null);
+
+// ---------- controls
+function setBase(k){ st.base = k; document.body.classList.toggle('light', k === 'light');
+  for (const b of document.querySelectorAll('#bases button')) b.classList.toggle('on', b.dataset.b === k);
+  $('credits').textContent = `${CRED[k]} · Buildings: OpenStreetMap and Microsoft (ODbL) via GlobalBuildingAtlas, heights GHSL/GBA, change from Copernicus Sentinel-2 · Names © OpenStreetMap contributors`;
+  refresh(); }
+for (const b of document.querySelectorAll('#bases button')) b.onclick = () => setBase(b.dataset.b);
+for (const b of document.querySelectorAll('#views button')) b.onclick = () => {
+  for (const x of document.querySelectorAll('#views button')) x.classList.toggle('on', x === b);
+  if (b.dataset.v === 'cleared' && !st.gone){ st.gone = true; $('tgone').checked = true; $('gonekey').style.display = 'flex'; refresh(); }
+  fly(VIEWS[b.dataset.v]); };
+$('t3d').onchange = e => { st.d3 = e.target.checked; refresh(); };
+$('tgone').onchange = e => { st.gone = e.target.checked; $('gonekey').style.display = st.gone ? 'flex' : 'none'; refresh(); };
+$('troads').onchange = e => { st.roads = e.target.checked; refresh(); };
+$('tnames').onchange = e => { st.names = e.target.checked; dg.redraw('labels'); };
+$('lang').onchange = e => { st.lang = e.target.value; setTexts(); dg.redraw('labels'); };
+$('color').onchange = e => { st.color = e.target.value; $('legt').textContent = st.color === 's' ? 'Height source' : 'Floors (estimated)';
+  $('ramp').style.display = $('legl').style.display = st.color === 's' ? 'none' : ''; refresh(); };
+$('vs').oninput = e => { st.vs = +e.target.value; $('vsv').textContent = `${st.vs}×`; refresh(); };
+$('ctlbtn').onclick = () => $('ctl').classList.toggle('open');
+$('about').onclick = () => { $('dlg').style.display = 'grid'; $('dlgx').focus(); };
+$('dlgx').onclick = () => $('dlg').style.display = 'none';
+$('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').style.display = 'none'; };
+addEventListener('keydown', e => { if (e.key === 'Escape'){ $('dlg').style.display = 'none'; select(null); } });
+
+// ---------- data
+(async () => {
+  try {
+    const [raw, rd] = await Promise.all([fetch('data/buildings.json').then(r => r.json()), fetch('data/roads.json').then(r => r.json()).catch(() => [])]);
+    for (const r of raw){
+      const f = r[8], p = [];
+      for (let i = 0; i < f.length; i += 2) p.push([X0 + f[i]/1e6, Y0 + f[i+1]/1e6]);
+      if (r[11]){ GONE.push({p, gone:true}); continue; }
+      const b = {h:r[0], s:r[1], d:r[2], a:r[3], g:r[4], c:r[7], nm:r[9] && !JUNK.test(r[9]) ? r[9] : null, ring:p};
+      b.bb = [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];
+      PARENTS.push(b);
+      if (r[10]) for (const [z0, z1, ring] of r[10]) B.push({p:ring, z0, ez:z1 - z0, parent:b});
+      else B.push({p, z0:0, ez:b.h, parent:b});
+    }
+    ROADS = rd.map(([c, f]) => { const p = []; for (let i = 0; i < f.length; i += 2) p.push([X0 + f[i]/1e6, Y0 + f[i+1]/1e6]); return {c, p}; });
+    initNames(); setBase('dark'); hud();
+    $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 600);
+    if (document.fonts) document.fonts.ready.then(() => { setTexts(); dg.redraw('labels'); });
+  } catch (e) { $('load').textContent = `Could not load the map data: ${e.message}`; }
+})();
+}
+</script>
+</body>
+</html>
