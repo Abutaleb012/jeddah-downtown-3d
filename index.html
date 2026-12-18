@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Downtown Jeddah in 3D | جدة البلد</title>
 <meta name="description" content="An interactive 3D map of the buildings still standing in downtown Jeddah and Al-Balad in late 2026, with the land cleared since 2020, street and landmark names in English and Arabic, and Esri satellite imagery.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,7 +18,7 @@ body.light{--panel:rgba(255,255,255,.9);--line:rgba(0,0,0,.12);--ink:#1b1d21;--m
 html,body{margin:0;height:100%;background:var(--night);overflow:hidden}
 body{color:var(--ink)}
 body.light{background:#e9e7e2}
-#map{position:absolute;inset:0}
+#map{position:absolute;inset:0;touch-action:none}
 .card{position:absolute;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -115,6 +115,10 @@ body.light .sl.r0,body.light .sl.r1{color:#7a4b12}
 body.light .pl{color:#16181c;text-shadow:0 0 2px #fff,0 0 5px #fff}
 body.light .pl.c-district{color:#9a4a12}
 
+
+#home{right:276px;bottom:18px;width:44px;height:44px;padding:0;display:grid;place-items:center;color:var(--ink)}
+#home:hover{border-color:var(--gold)}
+#credits .more{display:none}
 #credits{position:absolute;z-index:4;right:18px;bottom:120px;max-width:min(560px,60%);font-size:10.5px;color:var(--mute);text-align:right;text-shadow:0 0 4px var(--night)}
 body.light #credits{text-shadow:0 0 4px #fff}
 #load{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:var(--night);color:var(--mute);font-size:15px;transition:opacity .5s}
@@ -153,6 +157,13 @@ body.light #credits{text-shadow:0 0 4px #fff}
   #title.min{padding:8px 40px 8px 12px;width:auto;max-width:calc(100% - 96px)}
   #credits{font-size:9.5px;line-height:1.4;padding:6px 8px;border-radius:8px;background:rgba(13,16,22,.78);text-shadow:none}
   body.light #credits{background:rgba(255,255,255,.85)}
+  #home{top:auto;right:12px;bottom:var(--stack,200px)}
+  #views{bottom:var(--vb,96px)}
+  #info,#ctl{bottom:var(--vb,96px)}
+  #credits{bottom:var(--cb,150px);right:12px;left:auto;max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  #credits.open{white-space:normal;left:12px}
+  #legend{padding:8px 12px;gap:10px}
+  #legend .t{margin-bottom:3px}
 }
 </style>
 </head>
@@ -208,6 +219,7 @@ body.light #credits{text-shadow:0 0 4px #fff}
   <button id="north" aria-label="Reset to north"><svg id="northsvg" width="22" height="22" viewBox="0 0 22 22"><path d="M11 2 L15 13 L11 11 L7 13 Z" fill="#ff6b4a"/><path d="M11 20 L7 13 L11 11 L15 13 Z" fill="currentColor" opacity=".5"/><text x="11" y="9.5" text-anchor="middle" font-size="5" font-weight="700" fill="#fff">N</text></svg></button>
 </div>
 
+<button class="card" id="home" aria-label="Back to downtown Jeddah" title="Back to downtown Jeddah"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
 <div class="card" id="bases" role="group" aria-label="Base map">
   <button data-b="dark" class="on"><img alt="" id="th-dark"><span>Night</span></button>
   <button data-b="light"><img alt="" id="th-light"><span>Light</span></button>
@@ -313,16 +325,24 @@ function layers(){
   return L;
 }
 
+// keep the camera over downtown Jeddah: limits on center, zoom and tilt
+const BOX = {w:39.163, e:39.207, s:21.463, n:21.511}, ZMIN = 13.6, ZMAX = 19, PMAX = 72;
+const clampView = v => ({...v,
+  longitude:Math.min(BOX.e, Math.max(BOX.w, v.longitude)),
+  latitude:Math.min(BOX.n, Math.max(BOX.s, v.latitude)),
+  zoom:Math.min(ZMAX, Math.max(ZMIN, v.zoom)),
+  pitch:Math.min(PMAX, Math.max(0, v.pitch || 0)),
+  minZoom:ZMIN, maxZoom:ZMAX, maxPitch:PMAX});
 const dg = new Deck({
-  parent:$('map'), initialViewState:view, controller:{touchRotate:true, inertia:true}, effects:[lighting], layers:[],
-  onViewStateChange:({viewState}) => { view = viewState; hud(); },
+  parent:$('map'), initialViewState:clampView(view), controller:{touchRotate:true, inertia:300}, effects:[lighting], layers:[],
+  onViewStateChange:({viewState}) => { view = clampView(viewState); hud(); return view; },
   onAfterRender:() => { try { drawLabels(); } catch (e) { console.warn(e); } },
   onClick:info => select(info.object && !info.object.gone ? info.object.parent : null),
   getTooltip:({object:b}) => b && (b.gone ? {text:'Cleared since 2020'} : {text:`${nameOf(b.parent) ? nameOf(b.parent) + ' · ' : ''}${floorsOf(b.parent.h)} floors · ${b.parent.h} m`}),
   getCursor:({isHovering, isDragging}) => isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'
 });
 const refresh = () => dg.setProps({layers:layers()});
-const fly = v => dg.setProps({initialViewState:{...v, transitionDuration:matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800, transitionInterpolator:new FlyToInterpolator()}});
+const fly = v => dg.setProps({initialViewState:{...clampView(v), transitionDuration:matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800, transitionInterpolator:new FlyToInterpolator()}});
 
 // scale bar and north arrow
 function hud(){
@@ -428,7 +448,9 @@ function setBase(k){ st.base = k; document.body.classList.toggle('light', k === 
 for (const b of document.querySelectorAll('#bases button')) b.onclick = () => setBase(b.dataset.b);
 for (const b of document.querySelectorAll('#views button')) b.onclick = () => {
   for (const x of document.querySelectorAll('#views button')) x.classList.toggle('on', x === b);
+  b.scrollIntoView({behavior:'smooth', block:'nearest', inline:'center'});
   if (b.dataset.v === 'cleared' && !st.gone){ st.gone = true; $('tgone').checked = true; $('gonekey').style.display = 'flex'; refresh(); }
+  if (innerWidth <= 820 && !$('title').classList.contains('min')) $('tmin').click();
   fly(VIEWS[b.dataset.v]); };
 $('t3d').onchange = e => { st.d3 = e.target.checked; refresh(); };
 $('tgone').onchange = e => { st.gone = e.target.checked; $('gonekey').style.display = st.gone ? 'flex' : 'none'; refresh(); };
@@ -448,6 +470,21 @@ $('ctlbtn').onclick = () => $('ctl').classList.toggle('open');
   let auto=false;
   $('map').addEventListener('pointerdown',()=>{if(!auto&&innerWidth<=820){auto=true;set(true);}},{passive:true});
 })();
+
+// phone: stack legend, views, credits and the home button by their real heights
+function stack(){
+  const ph = innerWidth <= 820, r = document.documentElement.style;
+  if (!ph){ ['--vb','--cb','--stack'].forEach(k => r.removeProperty(k)); return; }
+  const lg = $('legend').offsetHeight, vb = 12 + lg + 8, vh = $('views').offsetHeight;
+  r.setProperty('--vb', vb + 'px');
+  r.setProperty('--cb', (vb + vh + 8) + 'px');
+  r.setProperty('--stack', (vb + vh + 8 + $('credits').offsetHeight + 8) + 'px');
+}
+new ResizeObserver(stack).observe($('legend'));
+new ResizeObserver(stack).observe($('credits'));
+addEventListener('resize', stack); stack();
+$('credits').onclick = () => { if (innerWidth <= 820) $('credits').classList.toggle('open'); };
+$('home').onclick = () => { for (const x of document.querySelectorAll('#views button')) x.classList.toggle('on', x.dataset.v === 'all'); fly(VIEWS.all); };
 $('about').onclick = () => { $('dlg').style.display = 'grid'; $('dlgx').focus(); };
 $('dlgx').onclick = () => $('dlg').style.display = 'none';
 $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').style.display = 'none'; };
